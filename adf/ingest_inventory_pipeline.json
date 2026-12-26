@@ -1,0 +1,94 @@
+{
+  "name": "pl_ingest_inventory",
+  "properties": {
+    "activities": [
+      {
+        "dependsOn": [],
+        "inputs": [
+          {
+            "referenceName": "ds_inventory_landing_csv",
+            "type": "DatasetReference"
+          }
+        ],
+        "name": "CopyInventoryToBronze",
+        "outputs": [
+          {
+            "parameters": {
+              "run_date": "@pipeline().parameters.run_date"
+            },
+            "referenceName": "ds_inventory_bronze_parquet",
+            "type": "DatasetReference"
+          }
+        ],
+        "policy": {
+          "retry": 2,
+          "retryIntervalInSeconds": 60,
+          "timeout": "0.12:00:00"
+        },
+        "type": "Copy",
+        "typeProperties": {
+          "enableStaging": false,
+          "sink": {
+            "formatSettings": {
+              "type": "ParquetWriteSettings"
+            },
+            "storeSettings": {
+              "type": "AzureBlobFSWriteSettings"
+            },
+            "type": "ParquetSink"
+          },
+          "source": {
+            "formatSettings": {
+              "type": "DelimitedTextReadSettings"
+            },
+            "storeSettings": {
+              "recursive": false,
+              "type": "AzureBlobFSReadSettings",
+              "wildcardFileName": "inventory_*.csv",
+              "wildcardFolderPath": "landing/inventory/@{formatDateTime(pipeline().parameters.run_date, 'yyyy/MM/dd')}"
+            },
+            "type": "DelimitedTextSource"
+          }
+        }
+      },
+      {
+        "dependsOn": [
+          {
+            "activity": "CopyInventoryToBronze",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "name": "CheckSnapshotArrived",
+        "type": "Validation",
+        "typeProperties": {
+          "dataset": {
+            "parameters": {
+              "run_date": "@pipeline().parameters.run_date"
+            },
+            "referenceName": "ds_inventory_bronze_parquet",
+            "type": "DatasetReference"
+          },
+          "minimumSize": 1,
+          "sleep": 30,
+          "timeout": "0.01:00:00"
+        }
+      }
+    ],
+    "annotations": [
+      "learning-project",
+      "bronze"
+    ],
+    "description": "Copy the daily inventory snapshot into ADLS Gen2 bronze. Snapshots are kept by date so I can compare stock levels over time, not just see today.",
+    "folder": {
+      "name": "sales-inventory-analytics/ingest"
+    },
+    "parameters": {
+      "run_date": {
+        "defaultValue": "2026-12-23",
+        "type": "String"
+      }
+    }
+  }
+}

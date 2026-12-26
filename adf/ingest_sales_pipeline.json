@@ -1,0 +1,94 @@
+{
+  "name": "pl_ingest_sales",
+  "properties": {
+    "activities": [
+      {
+        "dependsOn": [],
+        "inputs": [
+          {
+            "referenceName": "ds_sales_landing_csv",
+            "type": "DatasetReference"
+          }
+        ],
+        "name": "CopySalesToBronze",
+        "outputs": [
+          {
+            "parameters": {
+              "run_date": "@pipeline().parameters.run_date"
+            },
+            "referenceName": "ds_sales_bronze_parquet",
+            "type": "DatasetReference"
+          }
+        ],
+        "policy": {
+          "retry": 2,
+          "retryIntervalInSeconds": 60,
+          "timeout": "0.12:00:00"
+        },
+        "type": "Copy",
+        "typeProperties": {
+          "enableStaging": false,
+          "sink": {
+            "formatSettings": {
+              "type": "ParquetWriteSettings"
+            },
+            "storeSettings": {
+              "type": "AzureBlobFSWriteSettings"
+            },
+            "type": "ParquetSink"
+          },
+          "source": {
+            "formatSettings": {
+              "type": "DelimitedTextReadSettings"
+            },
+            "storeSettings": {
+              "recursive": true,
+              "type": "AzureBlobFSReadSettings",
+              "wildcardFileName": "*.csv",
+              "wildcardFolderPath": "landing/sales/@{formatDateTime(pipeline().parameters.run_date, 'yyyy/MM/dd')}"
+            },
+            "type": "DelimitedTextSource"
+          }
+        }
+      },
+      {
+        "dependsOn": [
+          {
+            "activity": "CopySalesToBronze",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "linkedServiceName": {
+          "referenceName": "ls_synapse_sql",
+          "type": "LinkedServiceReference"
+        },
+        "name": "LogIngestCounts",
+        "type": "Script",
+        "typeProperties": {
+          "scripts": [
+            {
+              "text": "INSERT INTO audit.pipeline_runs (pipeline_name, run_date, status) VALUES ('pl_ingest_sales', '@{pipeline().parameters.run_date}', 'succeeded');",
+              "type": "Query"
+            }
+          ]
+        }
+      }
+    ],
+    "annotations": [
+      "learning-project",
+      "bronze"
+    ],
+    "description": "Copy daily sales files from the landing container into ADLS Gen2 bronze, partitioned by date. Learning project definition - linked services are placeholders, no secrets in this file.",
+    "folder": {
+      "name": "sales-inventory-analytics/ingest"
+    },
+    "parameters": {
+      "run_date": {
+        "defaultValue": "2026-12-23",
+        "type": "String"
+      }
+    }
+  }
+}

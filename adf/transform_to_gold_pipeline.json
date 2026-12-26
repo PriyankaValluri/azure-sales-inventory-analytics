@@ -1,0 +1,110 @@
+{
+  "name": "pl_transform_to_gold",
+  "properties": {
+    "description": "Run silver cleaning, then build gold marts in Synapse/Fabric SQL, then check data quality. Each step depends on the previous one so a failed clean never publishes half-built marts.",
+    "activities": [
+      {
+        "name": "CleanSalesToSilver",
+        "type": "Script",
+        "dependsOn": [],
+        "linkedServiceName": {
+          "referenceName": "ls_synapse_sql",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "Query",
+              "text": "EXEC silver.usp_clean_sales @run_date = '@{pipeline().parameters.run_date}';"
+            }
+          ]
+        }
+      },
+      {
+        "name": "CleanInventoryToSilver",
+        "type": "Script",
+        "dependsOn": [],
+        "linkedServiceName": {
+          "referenceName": "ls_synapse_sql",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "Query",
+              "text": "EXEC silver.usp_clean_inventory @run_date = '@{pipeline().parameters.run_date}';"
+            }
+          ]
+        }
+      },
+      {
+        "name": "BuildGoldMarts",
+        "type": "Script",
+        "dependsOn": [
+          {
+            "activity": "CleanSalesToSilver",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          },
+          {
+            "activity": "CleanInventoryToSilver",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "linkedServiceName": {
+          "referenceName": "ls_synapse_sql",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "Query",
+              "text": "EXEC gold.usp_build_daily_sales; EXEC gold.usp_build_inventory_health;"
+            }
+          ]
+        }
+      },
+      {
+        "name": "RunDataQualityChecks",
+        "type": "Script",
+        "dependsOn": [
+          {
+            "activity": "BuildGoldMarts",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "linkedServiceName": {
+          "referenceName": "ls_synapse_sql",
+          "type": "LinkedServiceReference"
+        },
+        "typeProperties": {
+          "scripts": [
+            {
+              "type": "Query",
+              "text": "EXEC audit.usp_run_quality_checks @run_date = '@{pipeline().parameters.run_date}';"
+            }
+          ]
+        }
+      }
+    ],
+    "parameters": {
+      "run_date": {
+        "type": "String",
+        "defaultValue": "2026-12-23"
+      }
+    },
+    "folder": {
+      "name": "sales-inventory-analytics/transform"
+    },
+    "annotations": [
+      "learning-project",
+      "silver",
+      "gold"
+    ]
+  }
+}
