@@ -1,0 +1,19 @@
+{
+  "comment": "Example settings only. Real values come from Data Factory parameters and managed identity - never put keys or connection strings in this repo.",
+  "containers": [
+    "landing",
+    "bronze",
+    "silver",
+    "gold"
+  ],
+  "data_factory": "adf-sales-inventory-learning",
+  "region": "centralus",
+  "resource_group": "rg-sales-inventory-learning",
+  "run_date": "2026-12-23",
+  "schedule": {
+    "ingest_time_utc": "06:00",
+    "transform_time_utc": "06:15"
+  },
+  "storage_account": "stlearning<your-unique-suffix>",
+  "warehouse": "synapse-or-fabric-warehouse"
+}
